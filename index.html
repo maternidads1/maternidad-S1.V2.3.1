@@ -106,7 +106,7 @@
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
             <p class="text-[11px] uppercase tracking-wider font-bold text-sky-400">Menú Principal</p>
-            <h2 class="text-base font-extrabold text-white">Maternidad · 12 Salas</h2>
+            <h2 class="text-base font-extrabold text-white">Maternidad 1E · 12 Salas</h2>
           </div>
           <button type="button" id="btn-cerrar-menu" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
             Cerrar ✕
@@ -453,6 +453,7 @@
               </label>
               <input type="number" id="subir-mtl" min="0" step="1" value="0" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-extrabold text-slate-900" />
               <p id="ayuda-subir-mtl" class="text-[11px] text-slate-500">Ingresa la mortalidad en lactancia</p>
+              <p id="ultima-actualizacion-mtl" class="hidden text-[11px] font-semibold text-slate-500"></p>
             </div>
           </div>
 
@@ -604,6 +605,60 @@
     </div>
   </div>
 
+  <div id="modal-editar-cierre" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-[1px] overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="modal-editar-titulo" class="text-base font-extrabold">Editar Inventario</h3>
+          <p id="modal-editar-subtitulo" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-cerrar-modal-editar" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold border border-slate-700 transition">
+          Cerrar ✕
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editar-cierre-nv" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">NV (Nacidos Vivos)</label>
+            <input type="number" id="editar-cierre-nv" min="0" step="1" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+          </div>
+          <div>
+            <label for="editar-cierre-mtl" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">MTL (Mortalidad)</label>
+            <input type="number" id="editar-cierre-mtl" min="0" step="1" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-sky-600" />
+          </div>
+        </div>
+        <div id="editar-cierre-preview" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700"></div>
+        <div>
+          <label for="editar-cierre-observacion" class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Observación </label>
+          <textarea id="editar-cierre-observacion" rows="3" placeholder="Explica el motivo del ajuste..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-sky-600"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="btn-guardar-edicion-cierre" class="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-xs sm:text-sm font-extrabold transition">
+            Guardar Cambios
+          </button>
+          <button type="button" id="btn-cerrar-definitivo-cierre" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs sm:text-sm font-extrabold transition">
+            Cerrar Inventario
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-info-cierre" class="fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-[1px] overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="modal-info-titulo" class="text-base font-extrabold">Historial de Cambios</h3>
+          <p id="modal-info-subtitulo" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-cerrar-modal-info" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold border border-slate-700 transition">
+          Cerrar ✕
+        </button>
+      </div>
+      <div id="modal-info-contenido" class="p-5 space-y-3"></div>
+    </div>
+  </div>
+
   <script>
     (function () {
       const NUM_SALAS = 12;
@@ -611,6 +666,7 @@
       const STORAGE_KEY = 'control_parideras_maternidad_v4';
       const ADMIN_PIN = '2026';
       let adminActivo = false;
+      let cierreEditandoIdx = -1;
 
       function crearEstadoInicial() {
         const pariderasPorSala = {};
@@ -802,7 +858,7 @@
         if (menuConn) {
           if (online) {
             menuConn.className = 'text-[11px] text-emerald-400 font-semibold';
-            menuConn.textContent = '● En línea · Sincronizado con Firebase';
+            menuConn.textContent = '● En línea · ';
           } else {
             menuConn.className = 'text-[11px] text-amber-300 font-semibold';
             menuConn.textContent = '● Sin internet · Trabajando sin conexión';
@@ -1207,6 +1263,7 @@
         const ayudaNv = document.getElementById('ayuda-subir-nv');
         const labelMtl = document.getElementById('label-subir-mtl');
         const ayudaMtl = document.getElementById('ayuda-subir-mtl');
+        const ultimaMtlEl = document.getElementById('ultima-actualizacion-mtl');
         const previewComp = document.getElementById('preview-comparar');
         const previewForm = document.getElementById('preview-formula');
         const alertaVivo = document.getElementById('alerta-subir-vivo');
@@ -1237,6 +1294,11 @@
           }
           if (labelMtl) labelMtl.textContent = 'Nuevo MTL a Sumar (Mortalidad en Lactancia)';
           if (ayudaMtl) ayudaMtl.textContent = `MTL acumulado quedará en: ${mtlTotal}`;
+          if (ultimaMtlEl) {
+            const fechaUltMtl = existente.ultimaActualizacionMtl || existente.actualizadoEn || existente.creadoEn || 'Sin registro';
+            ultimaMtlEl.textContent = `Última actualización de mortalidad: ${fechaUltMtl}`;
+            ultimaMtlEl.classList.remove('hidden');
+          }
 
           if (avisoLote) {
             avisoLote.className = 'text-[11px] font-semibold text-sky-700';
@@ -1258,6 +1320,10 @@
           if (ayudaNv) ayudaNv.textContent = 'Se toma como NV inicial del lote (se ajusta con traslados)';
           if (labelMtl) labelMtl.textContent = 'MTL (Mortalidad en Lactancia)';
           if (ayudaMtl) ayudaMtl.textContent = `MTL inicial del lote quedará en: ${mtlNuevo}`;
+          if (ultimaMtlEl) {
+            ultimaMtlEl.textContent = '';
+            ultimaMtlEl.classList.add('hidden');
+          }
 
           if (avisoLote) {
             avisoLote.className = 'text-[11px] font-semibold text-slate-600';
@@ -1267,6 +1333,14 @@
           if (previewComp) previewComp.textContent = String(comp);
           if (previewForm) previewForm.textContent = `${nvBase} - ${mtlNuevo} = ${comp}`;
         }
+      }
+
+      function formatearSalasCortas(salasSnapshot) {
+        if (!Array.isArray(salasSnapshot) || !salasSnapshot.length) return '—';
+        return salasSnapshot
+          .map((m) => String(m.sala || '').replace(/^Sala\s*/i, 'S'))
+          .filter(Boolean)
+          .join(', ');
       }
 
       function cerrarCorteMaternidad() {
@@ -1294,7 +1368,7 @@
         let sumComp = 0;
         let sumFis = 0;
         let sumDif = 0;
-        const lotesSalas = [];
+        const salasCortas = [];
         const trasladosAll = [];
 
         activas.forEach((m) => {
@@ -1303,7 +1377,7 @@
           sumComp += m.cantidadComparar;
           sumFis += m.totalLechones;
           sumDif += m.diferencia;
-          if (m.lote && m.lote !== '—') lotesSalas.push(m.lote);
+          salasCortas.push(String(m.sala || '').replace(/^Sala\s*/i, 'S'));
 
           state.traslados
             .filter((t) => t.origen === m.sala || t.destino === m.sala)
@@ -1327,7 +1401,7 @@
           fechaHora: formatearFechaHora(),
           responsable,
           sala: `Maternidad (${activas.length} salas)`,
-          loteActual: lotesSalas.length ? lotesSalas.join(', ') : '—',
+          loteActual: salasCortas.length ? salasCortas.join(', ') : '—',
           nv: sumNv,
           mtl: sumMtl,
           cantidadComparar: sumComp,
@@ -1336,6 +1410,7 @@
           estado: estadoCorte,
           observacion: obsFinal,
           esCorteMaternidad: true,
+          cerradoDefinitivo: false,
           salasSnapshot: activas.map((m) => ({
             ...m,
             parideras: [...(m.parideras || Array(NUM_PARIDERAS).fill(0))]
@@ -2068,6 +2143,104 @@
         if (modal) modal.classList.add('hidden');
       }
 
+      function actualizarPreviewEdicionCierre() {
+        if (cierreEditandoIdx < 0 || !state.cierres[cierreEditandoIdx]) return;
+        const cierre = state.cierres[cierreEditandoIdx];
+        const nvVal = Math.max(0, parseInt(document.getElementById('editar-cierre-nv')?.value || '0', 10) || 0);
+        const mtlVal = Math.max(0, parseInt(document.getElementById('editar-cierre-mtl')?.value || '0', 10) || 0);
+        const sistema = nvVal - mtlVal;
+        const fisico = Number(cierre.saldoConteo) || 0;
+        const dif = fisico - sistema;
+        const difFmt = dif > 0 ? `+${dif}` : String(dif);
+        const previewEl = document.getElementById('editar-cierre-preview');
+        if (previewEl) {
+          const estadoTxt = dif === 0 ? 'Completo' : `Con diferencia (${difFmt})`;
+          previewEl.textContent = `Inv. Sistema: ${sistema} · Inv. Físico: ${fisico} · Diferencia: ${difFmt} (${estadoTxt})`;
+        }
+      }
+
+      function abrirModalEditarCierre(idx) {
+        if (!adminActivo) return;
+        const cierre = state.cierres[idx];
+        if (!cierre || cierre.esCorteMaternidad) return;
+        if (cierre.cerradoDefinitivo) {
+          mostrarToast('Este inventario ya está cerrado definitivamente y no se puede editar.', 'warning');
+          return;
+        }
+        cierreEditandoIdx = idx;
+        const modal = document.getElementById('modal-editar-cierre');
+        const tituloEl = document.getElementById('modal-editar-titulo');
+        const subtituloEl = document.getElementById('modal-editar-subtitulo');
+        const nvInput = document.getElementById('editar-cierre-nv');
+        const mtlInput = document.getElementById('editar-cierre-mtl');
+        const obsInput = document.getElementById('editar-cierre-observacion');
+
+        if (tituloEl) tituloEl.textContent = `Editar ${cierre.sala} · Lote: ${cierre.loteActual || '—'}`;
+        if (subtituloEl) subtituloEl.textContent = `Registrado el ${cierre.fechaHora || '—'} · Inv. Físico: ${Number(cierre.saldoConteo) || 0}`;
+        if (nvInput) nvInput.value = String(Number(cierre.nv) || 0);
+        if (mtlInput) mtlInput.value = String(Number(cierre.mtl) || 0);
+        if (obsInput) obsInput.value = '';
+        actualizarPreviewEdicionCierre();
+        if (modal) modal.classList.remove('hidden');
+      }
+
+      function cerrarModalEditarCierre() {
+        cierreEditandoIdx = -1;
+        const modal = document.getElementById('modal-editar-cierre');
+        if (modal) modal.classList.add('hidden');
+      }
+
+      function abrirModalInfoCierre(idx) {
+        const cierre = state.cierres[idx];
+        if (!cierre) return;
+        const modal = document.getElementById('modal-info-cierre');
+        const tituloEl = document.getElementById('modal-info-titulo');
+        const subtituloEl = document.getElementById('modal-info-subtitulo');
+        const contenidoEl = document.getElementById('modal-info-contenido');
+
+        if (tituloEl) tituloEl.textContent = `Trazabilidad · ${cierre.sala}`;
+        if (subtituloEl) {
+          const estadoCierre = cierre.cerradoDefinitivo ? 'Cerrado definitivamente' : 'Abierto';
+          subtituloEl.textContent = `Lote: ${cierre.loteActual || '—'} · ${estadoCierre}`;
+        }
+
+        const historial = Array.isArray(cierre.historialCambios) ? cierre.historialCambios : [];
+        if (contenidoEl) {
+          if (!historial.length) {
+            contenidoEl.innerHTML = `<p class="text-xs sm:text-sm text-slate-500 font-semibold text-center py-4">No se han realizado modificaciones en este inventario.</p>`;
+          } else {
+            contenidoEl.innerHTML = historial
+              .map((h) => {
+                if (h.tipo === 'cierre_definitivo') {
+                  return `
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                      <p class="font-extrabold text-emerald-900">Inventario cerrado definitivamente</p>
+                      <p class="text-emerald-800">${escapeHtml(h.fechaHora || '—')}</p>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-extrabold text-slate-900">Ajuste de NV / MTL</span>
+                      <span class="text-slate-500 font-semibold">${escapeHtml(h.fechaHora || '—')}</span>
+                    </div>
+                    <p class="text-slate-700 font-semibold">${escapeHtml(h.detalle || '')}</p>
+                    <p class="text-slate-600"><span class="font-bold text-slate-800">Observación:</span> ${escapeHtml(h.observacion || '—')}</p>
+                  </div>
+                `;
+              })
+              .join('');
+          }
+        }
+        if (modal) modal.classList.remove('hidden');
+      }
+
+      function cerrarModalInfoCierre() {
+        const modal = document.getElementById('modal-info-cierre');
+        if (modal) modal.classList.add('hidden');
+      }
+
       function actualizarUIAdmin() {
         const btnAdmin = document.getElementById('btn-modo-admin');
         const btnBorrarCierres = document.getElementById('btn-admin-borrar-cierres');
@@ -2109,7 +2282,7 @@
             c.fechaHora,
             c.responsable,
             c.sala,
-            c.loteActual || '',
+            c.esCorteMaternidad ? formatearSalasCortas(c.salasSnapshot) : (c.loteActual || ''),
             c.nv,
             c.mtl,
             c.cantidadComparar,
@@ -2189,6 +2362,14 @@
                 ? 'bg-rose-50 text-rose-800 border-rose-200'
                 : 'bg-amber-50 text-amber-800 border-amber-200';
 
+            const loteMostrar = c.esCorteMaternidad
+              ? formatearSalasCortas(c.salasSnapshot)
+              : (c.loteActual || '—');
+
+            const btnEditarAdmin = (adminActivo && !c.esCorteMaternidad && !c.cerradoDefinitivo)
+              ? `<button type="button" data-action="editar-cierre" data-idx="${idx}" title="Editar inventario" class="px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold transition">✏️</button>`
+              : '';
+
             const btnEliminarAdmin = adminActivo
               ? `<button type="button" data-action="eliminar-cierre" data-idx="${idx}" title="Eliminar registro" class="px-2 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">🗑</button>`
               : '';
@@ -2198,7 +2379,7 @@
                 <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-slate-700">${escapeHtml(c.fechaHora)}</td>
                 <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-900">${escapeHtml(c.responsable || '—')}</td>
                 <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${escapeHtml(c.sala)}</td>
-                <td class="py-2.5 px-3 whitespace-nowrap text-xs font-bold text-slate-700">${escapeHtml(c.loteActual || '—')}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap text-xs font-bold text-slate-700">${escapeHtml(loteMostrar)}</td>
                 <td class="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums">${Number(c.nv) || 0}</td>
                 <td class="py-2.5 px-3 text-right font-bold text-slate-800 tabular-nums">${Number(c.mtl) || 0}</td>
                 <td class="py-2.5 px-3 text-right font-extrabold text-sky-700 tabular-nums">${Number(c.cantidadComparar) || 0}</td>
@@ -2215,6 +2396,10 @@
                     <button type="button" data-action="ver-cierre" data-idx="${idx}" title="Ver inventario" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
                       👁
                     </button>
+                    <button type="button" data-action="info-cierre" data-idx="${idx}" title="Trazabilidad de cambios" class="px-2 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition">
+                      ℹ️
+                    </button>
+                    ${btnEditarAdmin}
                     <button type="button" data-action="descargar-cierre" data-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
                       ⬇ .xls
                     </button>
@@ -2348,6 +2533,104 @@
           if (e.target.id === 'modal-ver-cierre') cerrarModalVerCierre();
         });
 
+        document.getElementById('btn-cerrar-modal-editar')?.addEventListener('click', cerrarModalEditarCierre);
+        document.getElementById('modal-editar-cierre')?.addEventListener('click', (e) => {
+          if (e.target.id === 'modal-editar-cierre') cerrarModalEditarCierre();
+        });
+        document.getElementById('editar-cierre-nv')?.addEventListener('input', actualizarPreviewEdicionCierre);
+        document.getElementById('editar-cierre-mtl')?.addEventListener('input', actualizarPreviewEdicionCierre);
+
+        document.getElementById('btn-cerrar-modal-info')?.addEventListener('click', cerrarModalInfoCierre);
+        document.getElementById('modal-info-cierre')?.addEventListener('click', (e) => {
+          if (e.target.id === 'modal-info-cierre') cerrarModalInfoCierre();
+        });
+
+        document.getElementById('btn-guardar-edicion-cierre')?.addEventListener('click', () => {
+          if (!adminActivo || cierreEditandoIdx < 0) return;
+          const cierre = state.cierres[cierreEditandoIdx];
+          if (!cierre || cierre.esCorteMaternidad || cierre.cerradoDefinitivo) return;
+
+          const observacion = (document.getElementById('editar-cierre-observacion')?.value || '').trim();
+          if (!observacion) {
+            mostrarToast('Debes escribir una observación obligatoria para guardar los cambios.', 'warning');
+            document.getElementById('editar-cierre-observacion')?.focus();
+            return;
+          }
+
+          const nuevoNv = Math.max(0, parseInt(document.getElementById('editar-cierre-nv')?.value || '0', 10) || 0);
+          const nuevoMtl = Math.max(0, parseInt(document.getElementById('editar-cierre-mtl')?.value || '0', 10) || 0);
+
+          const nvAnterior = Number(cierre.nv) || 0;
+          const mtlAnterior = Number(cierre.mtl) || 0;
+          const sisAnterior = Number(cierre.cantidadComparar) || 0;
+          const difAnterior = Number(cierre.diferencia) || 0;
+
+          const nuevoSistema = nuevoNv - nuevoMtl;
+          const fisico = Number(cierre.saldoConteo) || 0;
+          const nuevaDif = fisico - nuevoSistema;
+          const ahora = formatearFechaHora();
+
+          cierre.nv = nuevoNv;
+          cierre.mtl = nuevoMtl;
+          cierre.cantidadComparar = nuevoSistema;
+          cierre.diferencia = nuevaDif;
+          cierre.estado = nuevaDif === 0 ? 'Completo ' : `Con diferencia (${nuevaDif > 0 ? `+${nuevaDif}` : nuevaDif})`;
+          cierre.observacion = cierre.observacion && cierre.observacion !== '—'
+            ? `${cierre.observacion} · [Ajuste: ${observacion}]`
+            : `[Ajuste: ${observacion}]`;
+
+          if (!Array.isArray(cierre.historialCambios)) cierre.historialCambios = [];
+          cierre.historialCambios.unshift({
+            tipo: 'edicion',
+            fechaHora: ahora,
+            detalle: `NV: ${nvAnterior} → ${nuevoNv} | MTL: ${mtlAnterior} → ${nuevoMtl} | Inv.Sistema: ${sisAnterior} → ${nuevoSistema} | Diferencia: ${difAnterior} → ${nuevaDif}`,
+            observacion
+          });
+
+          const loteSala = state.lotesCatalogo?.[cierre.sala];
+          if (loteSala && String(loteSala.lote || '').trim().toLowerCase() === String(cierre.loteActual || '').trim().toLowerCase()) {
+            loteSala.nv = nuevoNv;
+            loteSala.mtl = nuevoMtl;
+            loteSala.actualizadoEn = ahora;
+            if (nuevoMtl !== mtlAnterior) {
+              loteSala.ultimaActualizacionMtl = ahora;
+            }
+            if (state.salaActiva === cierre.sala) {
+              state.nv = nuevoNv;
+              state.mtl = nuevoMtl;
+            }
+          }
+
+          guardarEstado();
+          sincronizarCamposDesdeEstado();
+          recalcularTodo();
+          previsualizarSubida();
+          renderizarHistorial();
+          cerrarModalEditarCierre();
+          mostrarToast('Cambios guardados y trazabilidad registrada.', 'success');
+        });
+
+        document.getElementById('btn-cerrar-definitivo-cierre')?.addEventListener('click', () => {
+          if (!adminActivo || cierreEditandoIdx < 0) return;
+          const cierre = state.cierres[cierreEditandoIdx];
+          if (!cierre || cierre.esCorteMaternidad || cierre.cerradoDefinitivo) return;
+
+          const ahora = formatearFechaHora();
+          cierre.cerradoDefinitivo = true;
+          if (!Array.isArray(cierre.historialCambios)) cierre.historialCambios = [];
+          cierre.historialCambios.unshift({
+            tipo: 'cierre_definitivo',
+            fechaHora: ahora,
+            detalle: 'Inventario cerrado definitivamente',
+            observacion: ''
+          });
+
+          guardarEstado();
+          renderizarHistorial();
+          cerrarModalEditarCierre();
+          mostrarToast('Inventario cerrado definitivamente. Ya no se permiten más ediciones.', 'success');
+        });
+
         document.getElementById('btn-modo-admin')?.addEventListener('click', () => {
           if (adminActivo) {
             adminActivo = false;
@@ -2460,9 +2743,13 @@
             const mtlPrevio = Number(loteRegistrado.mtl) || 0;
             const nuevoMtl = mtlPrevio + mtlVal;
             const nvFijoLote = Number(loteRegistrado.nv) || 0;
+            const ahora = formatearFechaHora();
 
             loteRegistrado.mtl = nuevoMtl;
-            loteRegistrado.actualizadoEn = formatearFechaHora();
+            loteRegistrado.actualizadoEn = ahora;
+            if (mtlVal > 0 || !loteRegistrado.ultimaActualizacionMtl) {
+              loteRegistrado.ultimaActualizacionMtl = ahora;
+            }
 
             const salaDestino = loteRegistrado.sala || sala;
             state.salaActiva = salaDestino;
@@ -2484,14 +2771,16 @@
             return;
           }
 
+          const ahora = formatearFechaHora();
           const nuevoLote = {
             sala,
             lote: loteInput,
             nvInicial: nvVal,
             nv: nvVal,
             mtl: mtlVal,
-            creadoEn: formatearFechaHora(),
-            actualizadoEn: formatearFechaHora()
+            creadoEn: ahora,
+            actualizadoEn: ahora,
+            ultimaActualizacionMtl: ahora
           };
 
           state.lotesCatalogo[sala] = nuevoLote;
@@ -2606,6 +2895,8 @@
             diferencia: m.diferencia,
             estado: estadoTexto,
             observacion: obsCompleta,
+            cerradoDefinitivo: false,
+            historialCambios: [],
             pariderasSnapshot: [...(state.pariderasPorSala[state.salaActiva] || [])]
           });
 
@@ -2629,6 +2920,10 @@
             descargarCierreHistorialXLS(idx);
           } else if (action === 'ver-cierre') {
             abrirModalVerCierre(idx);
+          } else if (action === 'info-cierre') {
+            abrirModalInfoCierre(idx);
+          } else if (action === 'editar-cierre' && adminActivo) {
+            abrirModalEditarCierre(idx);
           } else if (action === 'eliminar-cierre' && adminActivo) {
             if (!confirm('¿Eliminar este cierre del historial?')) return;
             state.cierres.splice(idx, 1);
