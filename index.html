@@ -723,7 +723,8 @@
       function guardarEstado(skipCloud = false) {
         try {
           state.updatedAt = Date.now();
-          if (!navigator.onLine) {
+          if (!skipCloud) {
+            // Siempre marcar como pendiente primero, aunque navigator.onLine diga true
             state.pendientesSync = 1;
           }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -735,16 +736,48 @@
         }
       }
 
+      function fusionarListasPorId(listaLocal, listaRemota) {
+        const mapa = new Map();
+        (Array.isArray(listaRemota) ? listaRemota : []).forEach((item) => {
+          if (item && item.id) mapa.set(item.id, item);
+        });
+        (Array.isArray(listaLocal) ? listaLocal : []).forEach((item) => {
+          if (!item || !item.id) return;
+          const existente = mapa.get(item.id);
+          if (!existente) {
+            // Existe en local pero no en la nube -> SE CONSERVA SIEMPRE
+            mapa.set(item.id, item);
+          } else {
+            // Si ambos lo tienen, se conserva el que tenga cierre definitivo o más historial
+            const lenLocal = Array.isArray(item.historialCambios) ? item.historialCambios.length : 0;
+            const lenRemoto = Array.isArray(existente.historialCambios) ? existente.historialCambios.length : 0;
+            if (item.cerradoDefinitivo || lenLocal >= lenRemoto) {
+              mapa.set(item.id, item);
+            }
+          }
+        });
+        return Array.from(mapa.values());
+      }
+
       aplicarEstadoRemoto = function (remoteData) {
         if (!remoteData || typeof remoteData !== 'object') return;
         const remoteTs = Number(remoteData.updatedAt) || 0;
         const localTs = Number(state.updatedAt) || 0;
 
-        // Bloqueo total: nunca sobrescribir si hay cambios locales pendientes o si lo local es más nuevo
+        // FUSIÓN SEGURA: nunca perder cierres ni traslados locales
+        const cierresFusionados = fusionarListasPorId(state.cierres, remoteData.cierres);
+        const trasladosFusionados = fusionarListasPorId(state.traslados, remoteData.traslados);
+
+        // Si hay cambios locales pendientes, conservar parideras/lotes locales y subir la fusión
         if (state.pendientesSync > 0 || localTs >= remoteTs) {
+          state.cierres = cierresFusionados;
+          state.traslados = trasladosFusionados;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           if (navigator.onLine && state.pendientesSync > 0 && window.__maternidadFirestoreSync) {
             window.__maternidadFirestoreSync.pushState(state);
           }
+          if (state.vistaActiva === 'historial') renderizarHistorial();
+          if (state.vistaActiva === 'traslados') renderizarTraslados();
           return;
         }
 
@@ -756,12 +789,12 @@
           ...remoteData,
           salaActiva: remoteData.pariderasPorSala?.[salaPrevia] ? salaPrevia : (remoteData.salaActiva || 'Sala 1'),
           vistaActiva: vistaPrevia || 'parideras',
-          lotesCatalogo: remoteData.lotesCatalogo && typeof remoteData.lotesCatalogo === 'object' ? remoteData.lotesCatalogo : {},
+          lotesCatalogo: { ...(remoteData.lotesCatalogo || {}), ...(state.lotesCatalogo || {}) },
           pariderasPorSala: { ...crearEstadoInicial().pariderasPorSala, ...(remoteData.pariderasPorSala || {}) },
-          traslados: Array.isArray(remoteData.traslados) ? remoteData.traslados : [],
-          cierres: Array.isArray(remoteData.cierres) ? remoteData.cierres : [],
+          traslados: trasladosFusionados,
+          cierres: cierresFusionados,
           pendientesSync: 0,
-          updatedAt: remoteTs || Date.now()
+          updatedAt: Math.max(remoteTs, localTs) || Date.now()
         };
 
         for (let i = 1; i <= NUM_SALAS; i++) {
@@ -867,7 +900,7 @@
         if (menuConn) {
           if (online) {
             menuConn.className = 'text-[11px] text-emerald-400 font-semibold';
-            menuConn.textContent = '● En línea · ';
+            menuConn.textContent = '● En línea · Sincronizado con Firebase';
           } else {
             menuConn.className = 'text-[11px] text-amber-300 font-semibold';
             menuConn.textContent = '● Sin internet · Trabajando sin conexión';
@@ -3068,6 +3101,9 @@
       async pushState(currentState) {
         if (!navigator.onLine) return false;
         try {
+          // Respaldo extra local antes de cada envío
+          localStorage.setItem('control_parideras_backup_seguridad', JSON.stringify(currentState));
+
           const payload = {
             loteActual: currentState.loteActual || '',
             nv: Number(currentState.nv) || 0,
@@ -3079,13 +3115,13 @@
             updatedAt: Number(currentState.updatedAt) || Date.now()
           };
           await setDoc(docRef, payload, { merge: true });
-          if (currentState.pendientesSync > 0) {
-            currentState.pendientesSync = 0;
-            localStorage.setItem('control_parideras_maternidad_v4', JSON.stringify(currentState));
-          }
+          currentState.pendientesSync = 0;
+          localStorage.setItem('control_parideras_maternidad_v4', JSON.stringify(currentState));
           return true;
         } catch (err) {
           console.error('Error sincronizando con Firestore:', err);
+          currentState.pendientesSync = 1;
+          localStorage.setItem('control_parideras_maternidad_v4', JSON.stringify(currentState));
           return false;
         }
       }
