@@ -739,7 +739,14 @@
         if (!remoteData || typeof remoteData !== 'object') return;
         const remoteTs = Number(remoteData.updatedAt) || 0;
         const localTs = Number(state.updatedAt) || 0;
-        if (remoteTs <= localTs && state.pendientesSync === 0) return;
+
+        // Bloqueo total: nunca sobrescribir si hay cambios locales pendientes o si lo local es más nuevo
+        if (state.pendientesSync > 0 || localTs >= remoteTs) {
+          if (navigator.onLine && state.pendientesSync > 0 && window.__maternidadFirestoreSync) {
+            window.__maternidadFirestoreSync.pushState(state);
+          }
+          return;
+        }
 
         const salaPrevia = state.salaActiva;
         const vistaPrevia = state.vistaActiva;
@@ -835,15 +842,17 @@
         const online = navigator.onLine;
 
         if (online && state.pendientesSync > 0) {
-          state.pendientesSync = 0;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           if (window.__maternidadFirestoreSync) {
-            window.__maternidadFirestoreSync.pushState(state);
+            window.__maternidadFirestoreSync.pushState(state).then((ok) => {
+              if (ok) {
+                enviarNotificacionDispositivo(
+                  'Conexión restablecida',
+                  'Se cargó y sincronizó toda la información de inventario y parideras.'
+                );
+                if (badgeSync) badgeSync.classList.add('hidden');
+              }
+            });
           }
-          enviarNotificacionDispositivo(
-            'Conexión restablecida',
-            'Se cargó y sincronizó toda la información de inventario y parideras.'
-          );
         }
 
         if (badgeSync) {
@@ -3057,7 +3066,7 @@
 
     window.__maternidadFirestoreSync = {
       async pushState(currentState) {
-        if (!navigator.onLine) return;
+        if (!navigator.onLine) return false;
         try {
           const payload = {
             loteActual: currentState.loteActual || '',
@@ -3070,8 +3079,14 @@
             updatedAt: Number(currentState.updatedAt) || Date.now()
           };
           await setDoc(docRef, payload, { merge: true });
+          if (currentState.pendientesSync > 0) {
+            currentState.pendientesSync = 0;
+            localStorage.setItem('control_parideras_maternidad_v4', JSON.stringify(currentState));
+          }
+          return true;
         } catch (err) {
           console.error('Error sincronizando con Firestore:', err);
+          return false;
         }
       }
     };
